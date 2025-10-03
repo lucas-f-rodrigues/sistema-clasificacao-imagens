@@ -1,44 +1,46 @@
 import streamlit as st
-from ultralytics import YOLO
 from PIL import Image
-import torch
+from ultralytics import YOLO
 
-st.set_page_config(page_title="Classificação Mamão vs Jiló", page_icon="")
+st.title("📸 Detector de Veículos")
 
-@st.cache_resource
-def load_model(weights_path: str):
-    return YOLO(weights_path)
+# Carregar modelo treinado YOLOv8
+# Ajuste o caminho do best.pt para o que saiu do seu treino
+model = YOLO("yolov8n.pt")
 
-st.title("Classificação de Imagens (Mamão vs Jiló)")
+uploaded_file = st.file_uploader("Envie uma foto", type=["jpg", "jpeg", "png"])
 
-# Caminho para o modelo treinado
-modelo_path = "runs/classify/mamao_Jiló/weights/best.pt"
-model = load_model(modelo_path)
-
-uploaded_file = st.file_uploader("Envie uma imagem de mamão ou Jiló", type=["jpg", "jpeg", "png"])
+# Classes do seu dataset
+custom_classes = {
+    0: "Moto",
+    1: "Carro",
+    2: "Ônibus",
+    3: "Veículo leve",
+    4: "Multi-eixo"
+}
 
 if uploaded_file is not None:
-    image = Image.open(uploaded_file).convert("RGB")
+    image = Image.open(uploaded_file)
     st.image(image, caption="Imagem enviada", use_container_width=True)
 
-    results = model(image, verbose=False)
+    # Fazer detecção
+    results = model.predict(image)
 
-    if not results or results[0].probs is None:
-        st.error("Erro: Modelo não retornou probabilidades. Verifique se está usando um modelo .pt de classificação.")
-    else:
-        names = results[0].names
-        probs_tensor = results[0].probs.data
+    st.subheader("🔎 Detecções encontradas:")
 
-        if isinstance(probs_tensor, torch.Tensor):
-            probs_tensor = probs_tensor.squeeze()
-        else:
-            probs_tensor = torch.tensor(probs_tensor).squeeze()
+    found = False
+    for result in results:
+        for box, cls, conf in zip(result.boxes.xyxy, result.boxes.cls, result.boxes.conf):
+            cls = int(cls)
+            if cls in custom_classes:
+                found = True
+                st.write(
+                    f"**{custom_classes[cls]}** detectado com confiança {conf*100:.2f}%"
+                )
 
-        topk = min(2, probs_tensor.numel())
-        values, indices = torch.topk(probs_tensor, k=topk)
+    if not found:
+        st.write("Nenhum veículo detectado.")
 
-        st.subheader("🔎 Resultado da classificação")
-        for i in range(topk):
-            idx = int(indices[i].item())
-            score = float(values[i].item())
-            st.write(f"**{names[idx]}** — {score*100:.2f}%")
+    # Mostrar imagem anotada com bounding boxes
+    annotated_image = results[0].plot()  # desenha caixas na imagem
+    st.image(annotated_image, caption="Resultado da detecção", use_container_width=True)

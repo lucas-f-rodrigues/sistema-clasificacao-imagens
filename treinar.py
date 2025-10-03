@@ -1,19 +1,14 @@
 from ultralytics import YOLO
 
-# Dataset já organizado em dataset/train, dataset/val, dataset/test
-dataset_path = "dataset"
+model = YOLO("yolov8n.pt")  # ou yolov8s.pt para mais precisão
 
-# Carrega um modelo pré-treinado de classificação (baseado no ImageNet)
-model = YOLO("yolov8n-cls.pt")
-
-# Treinamento
 model.train(
-    data=dataset_path,
+    data="vehicle_data.yaml",
     epochs=5,
-    imgsz=224,
-    project="runs/classify",
-    name="mamao_berinjela"
+    imgsz=640,
+    batch=16,
+    augment=True,
+    project="vehicle_yolo",
+    name="vehicle_expanded_model",
+    pretrained=True
 )
-
-# Depois de treinar, o modelo final estará em:
-# runs/classify/mamao_berinjela/weights/best.pt
